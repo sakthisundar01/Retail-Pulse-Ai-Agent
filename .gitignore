@@ -1,0 +1,21 @@
+# secrets
+.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# market intel: full raw text stays local; only data/market/snapshot/ is committed
+data/market/raw/
+data/market/chroma/
+
+# misc
+.DS_Store
+.idea/
+.vscode/
+*.log
+~$*.xlsx

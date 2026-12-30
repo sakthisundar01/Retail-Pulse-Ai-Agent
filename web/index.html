@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail Pulse · FreshMart (fictional)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #eef1f4;      /* page plane: cool working-paper grey */
+  --sheet: #fcfcfb;      /* panels & chart surface */
+  --ink: #1b2638;        /* audit ink: primary text */
+  --ink-2: #4a5468;      /* secondary text */
+  --muted: #7a8394;      /* axis, captions */
+  --rule: #dce1e7;       /* hairlines */
+  --rule-strong: #c3cad3;
+  --pos: #2a78d6;        /* above / positive contribution (blue pole) */
+  --neg: #e34948;        /* below / negative contribution (red pole) */
+  --ly: #eb6834;         /* last-year series */
+  --old-1: #a9a8a0;
+  --old-2: #cfcec7;
+  --good: #006300;       /* verified tick, good delta text */
+  --critical: #d03b3b;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --font: "Schibsted Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius-sheet: 10px;
+  --radius-ctl: 6px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font); color: var(--ink); background: var(--paper);
+  font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+}
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--pos); outline-offset: 2px; }
+h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+
+/* ── shell ─────────────────────────────────────────── */
+.shell { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 100vh; }
+.nav {
+  border-right: 1px solid var(--rule); padding: 28px 22px; display: flex; flex-direction: column; gap: 28px;
+  position: sticky; top: 0; height: 100vh;
+}
+.brand h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; }
+.brand p { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; }
+.nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.nav a {
+  display: grid; grid-template-columns: 28px 1fr; align-items: baseline; padding: 8px 10px; margin: 0 -10px;
+  border-radius: var(--radius-ctl); color: var(--ink-2); text-decoration: none; font-weight: 500;
+}
+.nav a .n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.nav a:hover { background: rgba(27, 38, 56, .05); color: var(--ink); }
+.nav a[aria-current="page"] { background: var(--sheet); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule); }
+.nav a[aria-current="page"] .n { color: var(--pos); }
+.status { margin-top: auto; font-size: 12.5px; color: var(--ink-2); display: grid; gap: 6px; }
+.status .row { display: flex; gap: 8px; align-items: baseline; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rule-strong); flex: none; transform: translateY(-1px); }
+.dot.ok { background: var(--good); } .dot.warn { background: var(--warning); } .dot.bad { background: var(--critical); }
+.disclaimer { font-size: 12px; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 12px; }
+
+main { padding: 28px 36px 64px; max-width: 1280px; width: 100%; }
+.page[hidden] { display: none; }
+.page-head { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 18px; }
+.page-head h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; }
+.page-head p { margin: 4px 0 0; color: var(--ink-2); max-width: 62ch; }
+
+/* ── filter row ───────────────────────────────────────── */
+.filters {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 0 18px;
+  border-bottom: 1px solid var(--rule); margin-bottom: 22px; position: sticky; top: 0; z-index: 5; background: var(--paper);
+}
+.field { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+select {
+  appearance: none; background: var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234a5468' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid var(--rule-strong); border-radius: var(--radius-ctl); padding: 6px 30px 6px 10px; font-size: 14px; color: var(--ink);
+}
+.seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: var(--radius-ctl); overflow: hidden; background: var(--sheet); }
+.seg button { border: 0; background: none; padding: 6px 12px; font-size: 14px; cursor: pointer; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+
+/* ── sheets ───────────────────────────────────────────── */
+.sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius-sheet); padding: 20px 22px; }
+.sheet > header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.sheet h3 { font-size: 17px; }
+.sheet .sub { color: var(--ink-2); font-size: 13.5px; margin: 2px 0 0; }
+.stack { display: grid; gap: 18px; }
+.is-loading { opacity: .45; transition: opacity .15s; pointer-events: none; }
+.error { color: var(--critical); font-size: 14px; }
+
+/* ── KPI bridge cards (the signature element) ──────────── */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.card { padding: 20px 22px 18px; display: grid; gap: 14px; align-content: start; }
+.card .period { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card .period h3 { font-size: 16px; }
+.card .period span { color: var(--muted); font-size: 13px; }
+.headline { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.headline .big { font-size: 40px; font-weight: 800; letter-spacing: -0.035em; line-height: 1; }
+.headline .what { color: var(--ink-2); font-weight: 600; }
+.headline .abs { margin-left: auto; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.up { color: var(--good); } .down { color: var(--critical); }
+.bridge { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; row-gap: 7px; column-gap: 10px; font-size: 13.5px; }
+.bridge .lab { color: var(--ink-2); }
+.bridge .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.track { position: relative; height: 12px; }
+.track::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--rule-strong); }
+.track i { position: absolute; top: 0; height: 12px; display: block; }
+.track i.p { left: calc(50% + 1px); background: var(--pos); border-radius: 0 4px 4px 0; }
+.track i.n { right: calc(50% + 1px); background: var(--neg); border-radius: 4px 0 0 4px; }
+.formula { color: var(--muted); font-size: 12px; margin: -4px 0 0; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; border-top: 1px solid var(--rule); padding-top: 12px; }
+.facts dt { color: var(--ink-2); }
+.facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── chart ───────────────────────────────────────────── */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; height: 0; border-top: 2px solid; display: inline-block; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.wash { height: 10px; border: 0; background: rgba(42, 120, 214, .12); width: 12px; }
+.chart-box { position: relative; height: 320px; }
+details.tableview { margin-top: 10px; font-size: 13px; }
+details.tableview summary, details.evidence summary { cursor: pointer; color: var(--ink-2); }
+.tablewrap { max-height: 320px; overflow: auto; margin-top: 8px; border: 1px solid var(--rule); border-radius: var(--radius-ctl); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+thead th { position: sticky; top: 0; background: var(--sheet); color: var(--ink-2); font-weight: 600; }
+
+/* ── week strip ─────────────────────────────────────── */
+.strip { display: grid; grid-template-columns: repeat(52, minmax(0, 1fr)); gap: 2px; margin-top: 4px; }
+.strip button {
+  height: 34px; border: 0; padding: 0; border-radius: 2px; cursor: pointer; background: var(--c, transparent);
+  box-shadow: inset 0 0 0 var(--ring, 0) var(--ink);
+}
+.strip button.empty { background: transparent; box-shadow: inset 0 0 0 1px var(--rule); cursor: default; }
+.strip button.mark { --ring: 2px; }
+.strip button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.strip-axis { display: grid; grid-template-columns: repeat(52, minmax(0, 1fr)); gap: 2px; font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.strip-axis span { grid-column: span 1; white-space: nowrap; }
+.scale { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+.scale i { width: 16px; height: 10px; display: inline-block; border-radius: 2px; }
+
+.weeks { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.weeks h4 { margin: 0 0 6px; font-size: 14px; color: var(--ink-2); font-weight: 600; }
+.wk { border-top: 1px solid var(--rule); padding: 12px 0 10px; }
+.wk-head { display: flex; align-items: baseline; gap: 10px; }
+.wk-head .w { font-weight: 700; font-size: 16px; }
+.wk-head .d { color: var(--muted); font-size: 12.5px; }
+.wk-head .y { margin-left: auto; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.drivers { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 5px; font-size: 13.5px; }
+.drivers li { display: grid; grid-template-columns: 84px 58px 1fr; gap: 10px; align-items: center; }
+.drivers li .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.drivers li.ctx .v { color: var(--muted); font-size: 12px; }
+.drivers li.base, .drivers li.rest { color: var(--ink-2); }
+.drivers li.minor { display: none; }
+.drivers.show-minor li.minor { display: grid; color: var(--muted); }
+.drivers .track { height: 9px; } .drivers .track i { height: 9px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--pos); cursor: pointer; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.detail { margin-top: 14px; background: #f4f6f9; border-radius: var(--radius-ctl); padding: 4px 14px 10px; }
+.detail:empty { display: none; }
+.method { color: var(--muted); font-size: 12.5px; margin: 14px 0 0; max-width: 90ch; }
+
+/* ── summary ────────────────────────────────────────── */
+.summary ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px; max-width: 78ch; }
+.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--good); }
+.check.warn { color: #8a5a00; }
+.check svg { flex: none; }
+.btn {
+  border: 1px solid var(--ink); background: var(--ink); color: var(--sheet); border-radius: var(--radius-ctl);
+  padding: 7px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--rule-strong); }
+.btn:disabled { opacity: .5; cursor: progress; }
+details.evidence { margin-top: 14px; font-size: 13px; }
+details.evidence pre {
+  font-family: var(--mono); font-size: 12px; line-height: 1.45; background: #f4f6f9; border-radius: var(--radius-ctl);
+  padding: 12px 14px; max-height: 360px; overflow: auto; margin: 8px 0 0;
+}
+.note { color: var(--ink-2); font-size: 13.5px; }
+
+/* ── chips (used by Forecast Assurance) ─────────────── */
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid; }
+.chip.green { color: var(--good); border-color: #9cc79c; } .chip.amber { color: #8a5a00; border-color: var(--warning); }
+.chip.red { color: var(--critical); border-color: #eba3a3; } .chip.blue { color: #1c5cab; border-color: #9ec5f4; }
+
+/* ── skeleton (first load only) ─────────────────────── */
+.skel { background: linear-gradient(90deg, #e7ebf0 0%, #f2f4f7 50%, #e7ebf0 100%); background-size: 200% 100%; border-radius: 6px; animation: shimmer 1.4s infinite linear; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } .is-loading { transition: none; } }
+
+.placeholder { max-width: 62ch; }
+.placeholder p { color: var(--ink-2); }
+
+/* ── responsive ─────────────────────────────────────── */
+@media (max-width: 1080px) { .cards { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .nav, main { min-width: 0; }
+  .nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 16px 18px; gap: 12px; }
+  .nav ol { grid-auto-flow: column; overflow-x: auto; justify-content: start; gap: 4px; }
+  .nav a { white-space: nowrap; margin: 0; }
+  .filters { position: static; }
+  .status, .disclaimer { display: none; }
+  main { padding: 18px 16px 48px; }
+  .weeks { grid-template-columns: 1fr; }
+  .strip button { height: 26px; }
+  .chart-box { height: 260px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" aria-label="Sections">
+    <div class="brand">
+      <h1>Retail Pulse</h1>
+      <p>FreshMart analytics &amp; forecast assurance</p>
+    </div>
+    <ol>
+      <li><a href="#overview" data-page="overview"><span class="n">00</span>Overview</a></li>
+      <li><a href="#market" data-page="market"><span class="n">01</span>Market Intel</a></li>
+      <li><a href="#assurance" data-page="assurance"><span class="n">02</span>Forecast Assurance</a></li>
+      <li><a href="#analyst" data-page="analyst"><span class="n">03</span>Analyst</a></li>
+    </ol>
+    <div class="status" aria-live="polite">
+      <div class="row"><span class="dot" id="st-data-dot"></span><span id="st-data">Loading data…</span></div>
+      <div class="row"><span class="dot" id="st-llm-dot"></span><span id="st-llm">Checking narration…</span></div>
+    </div>
+    <p class="disclaimer">FreshMart is fictional. All figures are simulated. Not affiliated with any company.</p>
+  </nav>
+
+  <main>
+    <!-- ═════════════ 00 OVERVIEW ═════════════ -->
+    <section class="page" id="page-overview" aria-labelledby="h-overview">
+      <div class="page-head">
+        <div>
+          <h2 id="h-overview">Overview</h2>
+          <p>How sales moved year on year, what the change is made of, and which weeks drove it. Every figure is computed from the ADS; the summary only puts it into words.</p>
+        </div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filters">
+        <label class="field">Category <select id="f-cat"><option value="All">All categories</option></select></label>
+        <label class="field">Focus year <select id="f-year"></select></label>
+        <div class="field">Cards cover
+          <div class="seg" id="f-window">
+            <button type="button" data-v="full" aria-pressed="true">Full years</button>
+            <button type="button" data-v="ytd" aria-pressed="false">Same weeks</button>
+          </div>
+        </div>
+        <div class="field">Chart
+          <div class="seg" id="f-metric">
+            <button type="button" data-v="sales" aria-pressed="true">Sales</button>
+            <button type="button" data-v="volume" aria-pressed="false">Volume</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="cards" id="cards">
+          <div class="sheet card"><div class="skel" style="height:150px"></div></div>
+          <div class="sheet card"><div class="skel" style="height:150px"></div></div>
+          <div class="sheet card"><div class="skel" style="height:150px"></div></div>
+        </div>
+
+        <section class="sheet" id="chart-sheet" aria-labelledby="h-chart">
+          <header>
+            <div>
+              <h3 id="h-chart">Weekly sales by ISO week</h3>
+              <p class="sub" id="chart-sub">Each year on the same week axis, so the gap between lines is the year-on-year change.</p>
+            </div>
+            <div class="legend" id="legend"></div>
+          </header>
+          <div class="chart-box"><canvas id="chart" role="img" aria-label="Weekly series by year"></canvas></div>
+          <details class="tableview"><summary>Table view</summary><div class="tablewrap" id="series-table"></div></details>
+        </section>
+
+        <section class="sheet" id="weeks-sheet" aria-labelledby="h-weeks">
+          <header>
+            <div>
+              <h3 id="h-weeks">Week by week</h3>
+              <p class="sub" id="weeks-sub">Each cell is one week's sales change against a typical week. Select a week to see why it moved.</p>
+            </div>
+            <div class="scale" id="scale"></div>
+          </header>
+          <div class="strip" id="strip" role="group" aria-label="Weeks of the focus year"></div>
+          <div class="strip-axis" id="strip-axis" aria-hidden="true"></div>
+          <div class="detail" id="week-detail" aria-live="polite"></div>
+          <div class="weeks">
+            <div><h4 id="best-title">Best weeks</h4><div id="best"></div></div>
+            <div><h4 id="worst-title">Worst weeks</h4><div id="worst"></div></div>
+          </div>
+          <p class="method" id="method"></p>
+        </section>
+
+        <section class="sheet summary" aria-labelledby="h-sum">
+          <header>
+            <div>
+              <h3 id="h-sum">Summary</h3>
+              <p class="sub" id="sum-sub">Five or six points written from the evidence below. Any number that can't be traced back to it is flagged.</p>
+            </div>
+            <button class="btn" id="sum-btn" type="button">Write summary</button>
+          </header>
+          <div id="sum-body"><p class="note">Pick a category and focus year, then write the summary.</p></div>
+          <details class="evidence" id="evidence"><summary>Evidence: the exact JSON the summary is written from</summary><pre id="evidence-json">Loads with the summary.</pre></details>
+        </section>
+      </div>
+    </section>
+
+    <!-- ═════════════ 01–03 (later phases) ═════════════ -->
+    <section class="page placeholder" id="page-market" hidden aria-labelledby="h-market">
+      <div class="page-head"><div><h2 id="h-market">Market Intel</h2>
+      <p>What competitors and the market did recently, from public news only, briefed in plain English with a source on every point. This section is built in Phase 4.</p></div></div>
+    </section>
+    <section class="page placeholder" id="page-assurance" hidden aria-labelledby="h-assurance">
+      <div class="page-head"><div><h2 id="h-assurance">Forecast Assurance</h2>
+      <p>How accurate the SARIMAX forecast has been, and why it forecasts what it does for weeks 33 to 52, with each week marked <span class="chip green">Consistent</span> <span class="chip blue">Drift</span> <span class="chip amber">Review</span> or <span class="chip red">Event shift</span>. This section is built in Phase 3.</p></div></div>
+    </section>
+    <section class="page placeholder" id="page-analyst" hidden aria-labelledby="h-analyst">
+      <div class="page-head"><div><h2 id="h-analyst">Analyst</h2>
+      <p>Ask questions about the data and the market corpus; answers come only from tool results. This section is built in Phase 5.</p></div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+const API = location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8000";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const MINUS = "−";
+const signed = (v, d = 1, unit = "%") => {
+  if (v == null) return "n/a";
+  const r = Number(v.toFixed(d));
+  return (r > 0 ? "+" : r < 0 ? MINUS : "") + Math.abs(r).toFixed(d) + unit;
+};
+const pp = (v, d = 1) => signed(v, d, " pp");
+const money = v => v == null ? "n/a" : "€" + (v >= 1e9 ? (v / 1e9).toFixed(2) + "bn" : (v / 1e6).toFixed(1) + "m");
+const units = v => v == null ? "n/a" : (v >= 1e6 ? (v / 1e6).toFixed(1) + "m" : Math.round(v).toLocaleString("en-IE")) + " units";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, opts);
+  if (!r.ok) {
+    let msg = r.statusText;
+    try { msg = (await r.json()).detail || msg; } catch (_) {}
+    throw new Error(`${msg} (${r.status})`);
+  }
+  return r.json();
+}
+const qs = o => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null)).toString();
+
+const S = { meta: null, category: "All", year: null, window: "full", metric: "sales", series: null, weeks: null, selected: null };
+
+// ── navigation ─────────────────────────────────────────
+function route() {
+  const page = (location.hash || "#overview").slice(1);
+  document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== "page-" + page);
+  document.querySelectorAll(".nav a").forEach(a => a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+window.addEventListener("hashchange", route);
+
+// ── status ─────────────────────────────────────────────
+async function loadStatus() {
+  try {
+    const h = await api("/health");
+    $("#st-data-dot").className = "dot " + (h.data_loaded ? "ok" : "bad");
+    $("#st-data").textContent = h.data_loaded ? `ADS loaded, actuals to ${h.last_actual_week}` : "ADS not found";
+    $("#st-llm-dot").className = "dot " + (h.llm_configured ? "ok" : "warn");
+    $("#st-llm").textContent = h.llm_configured ? `Narration by ${h.llm_model}` : "Template narration (no LLM key)";
+  } catch (e) {
+    $("#st-data-dot").className = "dot bad";
+    $("#st-data").textContent = "API unreachable";
+  }
+}
+
+// ── KPI cards ──────────────────────────────────────────
+function bar(v, max) {
+  if (v == null) return `<div class="track"></div>`;
+  const w = Math.min(Math.abs(v) / max, 1) * 50;
+  return `<div class="track"><i class="${v >= 0 ? "p" : "n"}" style="width:calc(${w}% - 1px)"></i></div>`;
+}
+function renderCards(cards) {
+  const max = Math.max(1, ...cards.flatMap(c => [c.volume_yoy_pct, c.inflation_pct, c.mix_effect_pct].map(Math.abs)));
+  $("#cards").innerHTML = cards.map(c => {
+    const all = c.category === "All";
+    const m = c.mix;
+    const mixFacts = all
+      ? `<dt>Largest category</dt><dd>${esc(m.top_category)} ${m.top_share_pct.toFixed(1)}%</dd>
+         <dt>Biggest mix shift</dt><dd>${esc(m.biggest_shift_category)} ${pp(m.biggest_shift_pp, 2)}</dd>`
+      : `<dt>Share of sales</dt><dd>${m.share_ty_pct.toFixed(2)}% (${pp(m.shift_pp, 2)})</dd>
+         <dt>Size rank</dt><dd>${m.rank} of ${m.of}</dd>`;
+    return `<article class="sheet card" aria-label="${esc(c.period)}">
+      <div class="period"><h3>${esc(c.period)}</h3><span>${c.complete_year ? "Full year" : "Weeks 1–" + c.weeks[1]}</span></div>
+      <div class="headline">
+        <span class="big ${c.sales_yoy_pct >= 0 ? "up" : "down"}">${signed(c.sales_yoy_pct, 2)}</span>
+        <span class="what">sales</span>
+        <span class="abs">${money(c.sales_ty)}</span>
+      </div>
+      <div class="bridge" role="table" aria-label="Sales change split into volume, price and mix">
+        <span class="lab" role="cell">Volume</span>${bar(c.volume_yoy_pct, max)}<span class="val ${c.volume_yoy_pct >= 0 ? "" : "down"}" role="cell">${signed(c.volume_yoy_pct, 2)}</span>
+        <span class="lab" role="cell">Price</span>${bar(c.inflation_pct, max)}<span class="val" role="cell">${signed(c.inflation_pct, 2)}</span>
+        <span class="lab" role="cell">Mix</span>${bar(c.mix_effect_pct, max)}<span class="val" role="cell">${signed(c.mix_effect_pct, 2)}</span>
+      </div>
+      <p class="formula">(1 + sales) = (1 + volume) × (1 + price) × (1 + mix). Price is like-for-like inflation; mix is the shift between cheaper and dearer categories.</p>
+      <dl class="facts">${mixFacts}
+        <dt>Gross margin</dt><dd>${c.gross_margin_ty_pct.toFixed(1)}% (${pp(c.gross_margin_ty_pct - c.gross_margin_ly_pct)})</dd>
+      </dl>
+    </article>`;
+  }).join("");
+}
+
+// ── chart ──────────────────────────────────────────────
+let chart;
+const bandsPlugin = {
+  id: "bands",
+  beforeDatasetsDraw(ch, _a, opts) {
+    const { ctx, chartArea: { top, bottom }, scales: { x } } = ch;
+    const step = x.getPixelForValue(1) - x.getPixelForValue(0);
+    ctx.save();
+    for (const b of opts.items || []) {
+      const cx = x.getPixelForValue(b.i);
+      ctx.fillStyle = b.kind === "weather" ? "rgba(122,131,148,.14)" : "rgba(42,120,214,.09)";
+      ctx.fillRect(cx - step / 2 + 1, top, step - 2, bottom - top);
+    }
+    ctx.restore();
+  },
+};
+const crosshair = {
+  id: "crosshair",
+  afterDatasetsDraw(ch) {
+    const a = ch.tooltip?.getActiveElements?.();
+    if (!a || !a.length) return;
+    const { ctx, chartArea: { top, bottom } } = ch;
+    ctx.save(); ctx.strokeStyle = css("--rule-strong"); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(a[0].element.x, top); ctx.lineTo(a[0].element.x, bottom); ctx.stroke(); ctx.restore();
+  },
+};
+
+function yearStyle(y) {
+  const f = S.year;
+  if (y === f) return { c: css("--pos"), w: 2.5, z: 4, role: "focus" };
+  if (y === f - 1) return { c: css("--ly"), w: 2, z: 3, role: "ly" };
+  return { c: y < f ? css("--old-2") : css("--old-1"), w: 1.5, z: 1, role: "other" };
+}
+
+function renderChart() {
+  const s = S.series; if (!s) return;
+  const years = Object.keys(s.actual).map(Number).sort();
+  const fmtV = S.metric === "sales" ? money : units;
+  const ds = [];
+  for (const y of years) {
+    const st = yearStyle(y);
+    ds.push({ label: String(y), data: s.actual[y], borderColor: st.c, borderWidth: st.w, order: 10 - st.z, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: "monotone", spanGaps: false });
+    if (s.forecast[y]) {
+      ds.push({ label: `${y} forecast`, data: s.forecast[y], borderColor: st.c, borderWidth: st.w, borderDash: [5, 4], order: 10 - st.z, pointRadius: 0, pointHoverRadius: 4, cubicInterpolationMode: "monotone" });
+    }
+  }
+  const bands = [
+    ...s.events.filter(e => e.iso_year === S.year).map(e => ({ i: e.iso_week - 1, kind: "event" })),
+    ...s.weather.filter(e => e.iso_year === S.year).map(e => ({ i: e.iso_week - 1, kind: "weather" })),
+  ];
+  const tagFor = (y, w) => [
+    ...s.events.filter(e => e.iso_year === y && e.iso_week === w).flatMap(e => e.names),
+    ...s.weather.filter(e => e.iso_year === y && e.iso_week === w).map(e => e.name),
+  ];
+  const cfg = {
+    type: "line",
+    data: { labels: s.weeks.map(w => "W" + w), datasets: ds },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        bands: { items: bands },
+        tooltip: {
+          backgroundColor: css("--ink"), padding: 10, cornerRadius: 6, boxPadding: 4, usePointStyle: true,
+          titleFont: { family: css("--font"), weight: "700" }, bodyFont: { family: css("--font") }, footerFont: { family: css("--font"), weight: "400" },
+          filter: i => i.raw != null,
+          itemSort: (a, b) => Number(b.dataset.label.slice(0, 4)) - Number(a.dataset.label.slice(0, 4)),
+          callbacks: {
+            label: i => ` ${i.dataset.label}: ${fmtV(i.raw)}`,
+            footer: items => {
+              if (!items.length) return "";
+              const w = items[0].dataIndex + 1;
+              const ty = tagFor(S.year, w), ly = tagFor(S.year - 1, w);
+              return [ty.length ? `${S.year}: ${ty.join(", ")}` : null, ly.length ? `${S.year - 1}: ${ly.join(", ")}` : null].filter(Boolean);
+            },
+          },
+        },
+      },
+      scales: {
+        x: { grid: { display: false }, border: { color: css("--rule-strong") }, ticks: { color: css("--muted"), autoSkip: false, maxRotation: 0, font: { family: css("--font"), size: 11 },
+            callback(v, i) { const every = this.chart.width < 640 ? 13 : 4; return (i === 0 || (i + 1) % every === 0) ? "W" + (i + 1) : ""; } } },
+        y: { grid: { color: css("--rule") }, border: { display: false }, ticks: { color: css("--muted"), font: { family: css("--font"), size: 11 }, callback(v, i, ticks) {
+              const step = ticks.length > 1 ? Math.abs(ticks[1].value - ticks[0].value) : 1e6;
+              const dec = Math.max(0, Math.min(3, Math.ceil(-Math.log10(step / 1e6) - 1e-9)));
+              return (S.metric === "sales" ? "€" : "") + (v / 1e6).toFixed(dec) + "m";
+            } } },
+      },
+    },
+    plugins: [bandsPlugin, crosshair],
+  };
+  if (chart) chart.destroy();
+  chart = new Chart($("#chart"), cfg);
+
+  $("#h-chart").textContent = `Weekly ${S.metric} by ISO week`;
+  const focusHasFc = !!s.forecast[S.year];
+  $("#chart-sub").textContent = `${S.category === "All" ? "All categories" : S.category}. Each year shares the same week axis, so the gap between ${S.year} and ${S.year - 1} is the year-on-year change.` +
+    (focusHasFc ? ` Dashed: model forecast for weeks without actuals.` : "");
+  $("#legend").innerHTML = years.slice().reverse().map(y => {
+    const st = yearStyle(y);
+    return `<span><i style="border-color:${st.c}"></i>${y}${st.role === "focus" ? " (focus)" : st.role === "ly" ? " (last year)" : ""}</span>`;
+  }).join("") + (Object.keys(s.forecast).length ? `<span><i class="dash" style="border-color:${css("--muted")}"></i>forecast</span>` : "") +
+    `<span><i class="wash"></i>${S.year} event week</span><span><i class="wash" style="background:rgba(122,131,148,.22)"></i>${S.year} weather event</span>`;
+
+  // table view
+  const head = `<tr><th>Week</th>${years.map(y => `<th>${y}</th>`).join("")}</tr>`;
+  const rows = s.weeks.map((w, i) => `<tr><td>W${w}</td>${years.map(y => {
+    const a = s.actual[y][i], f = s.forecast[y]?.[i];
+    return `<td>${a != null ? fmtV(a) : f != null ? fmtV(f) + " (fc)" : ""}</td>`;
+  }).join("")}</tr>`).join("");
+  $("#series-table").innerHTML = `<table><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+}
+
+// ── week strip & best/worst ────────────────────────────
+const BINS = [
+  { lo: 6, c: "#1c5cab", label: "+6 pp or more" }, { lo: 3, c: "#5598e7", label: "+3 to +6" }, { lo: 1, c: "#b7d3f6", label: "+1 to +3" },
+  { lo: -1, c: "#e6e5df", label: "within 1 pp" },
+  { lo: -3, c: "#f5c4c3", label: "−1 to −3" }, { lo: -6, c: "#e87877", label: "−3 to −6" }, { lo: -Infinity, c: "#b83533", label: "−6 pp or less" },
+];
+const binFor = d => BINS.find(b => d >= b.lo);
+
+function weekDates(y, w) {
+  const jan4 = new Date(Date.UTC(y, 0, 4));
+  const mon = new Date(jan4); mon.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (w - 1) * 7);
+  const sun = new Date(mon); sun.setUTCDate(mon.getUTCDate() + 6);
+  const f = d => d.toLocaleDateString("en-IE", { day: "numeric", month: "short", timeZone: "UTC" });
+  return `${f(mon)} to ${f(sun)}`;
+}
+
+function driverList(wd) {
+  const max = 10;
+  const items = [`<li class="base"><span>${bar(wd.typical_week_yoy_pct, max)}</span><span class="v">${signed(wd.typical_week_yoy_pct)}</span><span>Typical week this year</span></li>`];
+  let minor = 0;
+  for (const d of wd.drivers) {
+    if (d.impact_pp == null) {
+      items.push(`<li class="ctx"><span></span><span class="v">context</span><span>${esc(d.label)}</span></li>`);
+    } else {
+      if (d.minor) minor++;
+      const note = d.evidence?.note ? ` <span class="d" title="${esc(d.evidence.note)}">(shared effect)</span>` : "";
+      items.push(`<li class="${d.minor ? "minor" : ""}"><span>${bar(d.impact_pp, max)}</span><span class="v">${pp(d.impact_pp)}</span><span>${esc(d.label)}${note}</span></li>`);
+    }
+  }
+  items.push(`<li class="rest"><span>${bar(wd.unexplained_pp, max)}</span><span class="v">${pp(wd.unexplained_pp)}</span><span>Not explained by the data</span></li>`);
+  const more = minor ? `<button class="linkish" type="button" data-more>Show ${minor} minor driver${minor > 1 ? "s" : ""}</button>` : "";
+  return `<ul class="drivers">${items.join("")}</ul>${more}`;
+}
+
+function weekBlock(wd) {
+  return `<div class="wk">
+    <div class="wk-head"><span class="w">W${wd.iso_week}</span><span class="d">${weekDates(wd.iso_year, wd.iso_week)}</span>
+      <span class="y ${wd.sales_yoy_pct >= 0 ? "up" : "down"}">${signed(wd.sales_yoy_pct)}</span></div>
+    ${driverList(wd)}
+  </div>`;
+}
+
+function wireMore(root) {
+  root.querySelectorAll("[data-more]").forEach(b => b.onclick = () => {
+    const ul = b.previousElementSibling; const on = ul.classList.toggle("show-minor");
+    b.textContent = on ? "Hide minor drivers" : b.textContent.replace("Hide", "Show");
+  });
+}
+
+function renderStrip() {
+  const s = S.series, w = S.weeks; if (!s || !w) return;
+  // the strip always uses sales so it matches the ranked lists
+  const ty = S.salesSeries.actual[S.year], ly = S.salesSeries.actual[S.year - 1];
+  const typical = w.typical_week_yoy_pct;
+  const marks = new Set([...w.best, ...w.worst].map(x => x.iso_week));
+  $("#strip").innerHTML = ty.map((v, i) => {
+    const wk = i + 1;
+    if (v == null || ly[i] == null) return `<button type="button" class="empty" disabled aria-label="W${wk}: no actuals yet"></button>`;
+    const yoy = (v / ly[i] - 1) * 100, d = yoy - typical;
+    return `<button type="button" data-w="${wk}" class="${marks.has(wk) ? "mark" : ""}" style="--c:${binFor(d).c}"
+      aria-pressed="${S.selected === wk}" aria-label="W${wk}: ${signed(yoy)} YoY, ${pp(d)} vs typical" title="W${wk}: ${signed(yoy)} YoY (${pp(d)} vs typical)"></button>`;
+  }).join("");
+  $("#strip-axis").innerHTML = Array.from({ length: 52 }, (_, i) => `<span>${[1, 13, 26, 39, 52].includes(i + 1) ? "W" + (i + 1) : ""}</span>`).join("");
+  $("#scale").innerHTML = `<span>Below typical</span>${BINS.slice().reverse().map(b => `<i style="background:${b.c}" title="${b.label}"></i>`).join("")}<span>Above</span>`;
+  $("#strip").querySelectorAll("button[data-w]").forEach(b => b.onclick = () => selectWeek(Number(b.dataset.w)));
+}
+
+async function selectWeek(wk) {
+  S.selected = S.selected === wk ? null : wk;
+  $("#strip").querySelectorAll("button[data-w]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.w) === S.selected)));
+  if (!S.selected) { $("#week-detail").innerHTML = ""; return; }
+  $("#week-detail").classList.add("is-loading");
+  try {
+    const wd = await api("/overview/week?" + qs({ year_week: S.year * 100 + wk, category: S.category }));
+    $("#week-detail").innerHTML = weekBlock(wd);
+    wireMore($("#week-detail"));
+  } catch (e) { $("#week-detail").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  $("#week-detail").classList.remove("is-loading");
+}
+
+function renderWeeks() {
+  const w = S.weeks;
+  $("#weeks-sub").textContent = `${S.category === "All" ? "All categories" : S.category}, ${S.year}. Each cell is one week's sales change against a typical ${S.year} week (${signed(w.typical_week_yoy_pct)}). Outlined cells are the best and worst weeks; select any week to see why it moved.`;
+  $("#best-title").textContent = `Best weeks of ${S.year}`;
+  $("#worst-title").textContent = `Worst weeks of ${S.year}`;
+  $("#best").innerHTML = w.best.map(weekBlock).join("");
+  $("#worst").innerHTML = w.worst.map(weekBlock).join("");
+  $("#method").textContent = "Impact in pp is the typical effect of that event, weather or shock, estimated from all years against nearby normal weeks. " +
+    "Rows marked context have no reliable estimate. The rows add up to the week's change.";
+  wireMore($("#weeks-sheet"));
+  renderStrip();
+}
+
+// ── summary ────────────────────────────────────────────
+async function writeSummary(refresh = false) {
+  const btn = $("#sum-btn"); btn.disabled = true; btn.textContent = "Writing…";
+  $("#sum-body").classList.add("is-loading");
+  try {
+    const r = await api("/overview/summary", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ category: S.category, year: S.year, refresh }) });
+    const tick = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+    const status = r.verified
+      ? `<span class="check">${tick}Every number traced to the evidence</span>`
+      : `<span class="check warn">Couldn't trace: ${r.unverified_numbers.map(esc).join(", ")}</span>`;
+    const by = r.source === "llm"
+      ? `Written by ${esc(r.model)}${r.attempts > 1 ? " on the second attempt" : ""}.`
+      : `Template text, because ${r.error ? "the LLM call failed (" + esc(r.error) + ")" : "no LLM is configured"}. Set LLM_PROVIDER and LLM_API_KEY to have a model write it.`;
+    $("#sum-body").innerHTML = `<ul>${r.bullets.map(b => `<li>${esc(b)}</li>`).join("")}</ul>
+      <p class="note" style="margin-top:12px">${status}&ensp;${by}</p>`;
+    $("#evidence-json").textContent = JSON.stringify(r.evidence, null, 2);
+    btn.textContent = "Write again";
+    btn.onclick = () => writeSummary(true);
+  } catch (e) {
+    $("#sum-body").innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    btn.textContent = "Write summary";
+  }
+  btn.disabled = false;
+  $("#sum-body").classList.remove("is-loading");
+}
+function resetSummary() {
+  $("#sum-body").innerHTML = `<p class="note">Write a summary of ${S.category === "All" ? "all categories" : esc(S.category)} for ${S.year}.</p>`;
+  $("#evidence-json").textContent = "Loads with the summary.";
+  const btn = $("#sum-btn"); btn.textContent = "Write summary"; btn.onclick = () => writeSummary(false);
+}
+
+// ── data loading ───────────────────────────────────────
+async function loadCards() {
+  const el = $("#cards"); el.classList.add("is-loading");
+  try { renderCards((await api("/overview/kpis?" + qs({ category: S.category, window: S.window }))).cards); }
+  catch (e) { el.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  el.classList.remove("is-loading");
+}
+async function loadSeries() {
+  const el = $("#chart-sheet"); el.classList.add("is-loading");
+  try {
+    const [m, sales] = await Promise.all([
+      api("/overview/series?" + qs({ category: S.category, metric: S.metric })),
+      S.metric === "sales" ? null : api("/overview/series?" + qs({ category: S.category, metric: "sales" })),
+    ]);
+    S.series = m; S.salesSeries = sales || m;
+    renderChart();
+  } catch (e) { $("#chart-sub").innerHTML = `<span class="error">${esc(e.message)}</span>`; }
+  el.classList.remove("is-loading");
+}
+async function loadWeeks() {
+  const el = $("#weeks-sheet"); el.classList.add("is-loading");
+  S.selected = null; $("#week-detail").innerHTML = "";
+  try { S.weeks = await api("/overview/weeks?" + qs({ year: S.year, category: S.category })); renderWeeks(); }
+  catch (e) { $("#best").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  el.classList.remove("is-loading");
+}
+async function refreshAll() {
+  resetSummary();
+  await Promise.all([loadCards(), loadSeries().then(() => S.weeks && renderStrip()), loadWeeks()]);
+}
+
+function wireSeg(id, key, after) {
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    S[key] = b.dataset.v; after();
+  });
+}
+
+async function init() {
+  route(); loadStatus();
+  try { S.meta = await api("/data/meta"); }
+  catch (e) { $("#cards").innerHTML = `<p class="error">Couldn't load the data: ${esc(e.message)}. Start the API with <code>uvicorn app.main:app</code>.</p>`; return; }
+  const sel = $("#f-cat");
+  for (const dept of S.meta.departments) {
+    const g = document.createElement("optgroup"); g.label = dept;
+    S.meta.categories.filter(c => c.department === dept).forEach(c => g.append(new Option(c.category, c.category)));
+    sel.append(g);
+  }
+  S.year = S.meta.card_years.at(-1);
+  $("#f-year").innerHTML = S.meta.card_years.slice().reverse().map(y => `<option value="${y}">${y}</option>`).join("");
+  sel.onchange = () => { S.category = sel.value; refreshAll(); };
+  $("#f-year").onchange = e => { S.year = Number(e.target.value); resetSummary(); renderChart(); loadWeeks(); };
+  wireSeg("#f-window", "window", loadCards);
+  wireSeg("#f-metric", "metric", loadSeries);
+  refreshAll();
+}
+init();
+</script>
+</body>
+</html>
